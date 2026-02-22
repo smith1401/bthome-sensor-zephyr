@@ -63,10 +63,10 @@
 			status = "okay";
 		};
 		
-		power {
-			compatible = "power-domain,power-domain-gpio";
-			enable-gpios = <&gpio0 9 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
-		};
+		// power {
+		// 	compatible = "power-domain,power-domain-gpio";
+		// 	enable-gpios = <&gpio0 9 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		// };
 	};
 
 	aliases {
@@ -135,7 +135,7 @@
 		reg = <0x77>;
 	};
 
-	bh1750: bh1750@5c {
+	bh1750: bh1750@23 {
 		/* 0x23 - ADDR <-> GND/FLOATING */
 		/* 0x5c - ADDR <-> VCC */
 		compatible = "rohm,bh1750";
