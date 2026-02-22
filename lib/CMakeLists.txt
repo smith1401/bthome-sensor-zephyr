@@ -4,5 +4,16 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-add_subdirectory_ifdef(CONFIG_BTHOME bthome)
-add_subdirectory_ifdef(CONFIG_SENSORS sensors)
+if (CONFIG_BTHOME)
+  message(STATUS "BTHome sensor module enabled")
+  add_subdirectory(bthome)
+else()
+  message(STATUS "BTHome sensor module disabled")
+endif()
+
+if (CONFIG_SENSORS)
+  message(STATUS "Sensors enabled")
+  add_subdirectory(sensors)
+else()
+  message(STATUS "Sensors disabled")
+endif()
