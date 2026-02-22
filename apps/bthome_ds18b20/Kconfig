@@ -6,6 +6,15 @@
 # You can browse these options using the west targets menuconfig (terminal) or
 # guiconfig (GUI).
 
+config BTHOME
+	bool "BTHome support"
+	default y
+
+config BTHOME_ADVERTISING_INTERVAL_MS
+	int "BTHome advertising interval in milliseconds"
+	default 10000
+	depends on BTHOME
+
 menu "Zephyr"
 source "Kconfig.zephyr"
 endmenu
