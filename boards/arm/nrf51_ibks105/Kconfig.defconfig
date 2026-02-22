@@ -6,9 +6,11 @@
 if BOARD_NRF51_IBKS105
 
 config BT_CTLR
+	bool "BLE Controller"
 	default BT
 
 config UART_CONSOLE
+	bool "UART Console"
 	default CONSOLE
 
 endif # BOARD_NRF51_IBKS105
