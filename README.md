@@ -2,14 +2,29 @@
 
 This project contains the code to enable any BLE capable microcontroller to act as a [BTHome](https://bthome.io) sensor using the Zephyr RTOS. The goal is to create a low-power device which reads sensor data (temperature, energy, pressure, etc.), which will be published at a regular interval. This can in the end be used by any BTHome compatible listener, for example [Home Assistant](https://www.home-assistant.io).
 
-Requirements
-************
+## Requirements
 
 * A board with BLE support
 * A BTHome compatible listener with the BTHome integration running.
 
-Building and Running
-********************
+## Building and Running
+
+Built against **nRF Connect SDK v3.4.0** (Zephyr 4.4) with **Zephyr SDK 1.0.1**.
+nRF51 is not on Nordic's list of supported devices, but the SoC and board support
+are still present in the bundled Zephyr, and every app here builds for it.
+
+```bash
+west build -b nrf51_ibks105 apps/bthome_ds18b20 \
+  -- -DBOARD_ROOT=$PWD -DEXTRA_ZEPHYR_MODULES=$PWD
+```
+
+`BOARD_ROOT` makes west find `boards/arm/nrf51_ibks105`; `EXTRA_ZEPHYR_MODULES`
+pulls this repo in as a Zephyr module so `lib/bthome` and `lib/sensors` are built.
+
+Mind the RAM budget. The nRF51822 QFAA has 16 KB, and the BLE apps use around
+96% of it, so a stack size bumped in the wrong place will fail at link time
+rather than at runtime.
+
 When the sample is running, navigate to Devices & Services under settings in Home
 Assistant. There you will be asked to configure the BTHome sensor if everything
 went well.
@@ -22,13 +37,18 @@ The perfect hardware for such a sensor node would be a small, battery powered MC
 ## Reverse engineering the iBKS 105
 The iBKS 105 is a Bluetooth Low Energy (BLE) beacon based on Nordic Semiconductors NRF51822 chipset that uses a CR2477 coin cell battery.
 
-![ibks105](doc/ibks105.jpg)
+![The iBKS105 beacon with its enclosure opened](doc/ibks105.jpg)
 
 Reviewing the PCB inside the beacon seemed very promising as a few pins of the MCU have been faned out to a connector of some sort which is not populated. Additionally, there are also some pins of the MCU mapped to a few through-hole pads and SMT pads. Interestingly, the part *U2* is also not populated, but we will focus on the available GPIO on the pads which we could use in multiple ways to connect to sensors, actuators, you name it.
 
 A few minutes poking around with a multimeter revealed, that 13 GPIOs of the NRF51822 are available for us. One of those seems to be a push button *(GPIO7)* and another seems to be the input to a MOSFET *(GPIO6)* which could be used to switch higher loads, for example actuators. On the back side the board conveniently also features a TagConnect TC2030 debugging header. The pinout of this header is custom to this board, so please be aware of that.
 
-![ibks105](doc/ibks_pinout.png)
+![iBKS105 pad and header pinout, front and back](doc/ibks_pinout.png)
+
+> **Unverified:** the *H1* pad next to `GPIO6` is labelled `VCC` in
+> `doc/ibks_pinout.svg`, but an older export of the same drawing labelled it
+> `OUT6`. So it is either a supply pin or the MOSFET output driven by `GPIO6` —
+> check it with a multimeter before wiring anything to it.
 
 The board also features a LFXO *X2* (low-frequency crystal oscilllator), which is great news for low-power applications. The HFXO  *X1* is a **32 MHz !!!** crystal. This is was I mentioned before and took me hours debugging. The NRF51 architecture has a 16 MHz internal clock. Normally (in all other boards I found) a 16 MHz external HFXO is used. I think, as this design is very small and dense, the 32 MHz crystal, which has a smaller form factor is therefore used. Unfortunatelly, all existing code I tried did not work when using the RF section of the chip. The much more accurate external HFXO (20 ppm drift) is only used when the RF section is activated, as this has strict timing requirements and therefore it did not work.
 
@@ -56,6 +76,17 @@ This small section of code does both things and has to be executed once before t
 ```
 
 And voilà, BLE finally works on the NRF51 😁
+
+## Pin map
+
+The pinout above shows *where* the pads are; this shows what the firmware does
+with them. It is generated from the board devicetree
+(`boards/arm/nrf51_ibks105/nrf51_ibks105.dts` and `nrf51_ibks105-pinctrl.dtsi`),
+so it is the authoritative answer to "which pad do I solder this sensor to?".
+
+![Pin map of the iBKS105, showing each nRF51822 pin, its devicetree role and the peripheral it connects to](doc/ibks105_pinmap.png)
+
+Regenerate it after changing the devicetree with `scripts/gen_pinmap.py`.
 
 ## Manufacturer firmware download iBKS 105
 Who knows if I may use these boards again in the future as beacons. Therefore, I wanted to extract the manufacturer firmware of the iBKS boards. Should be a simple task with a DAPLink programmer, a TagConnect cable and OpenOCD. I quickly wrote an openocd script
