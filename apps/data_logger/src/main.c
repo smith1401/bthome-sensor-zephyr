@@ -1,3 +1,12 @@
+/*
+ * Console logging of every I2C sensor. No BLE.
+ *
+ * Polls battery, AHT10 (temperature + humidity), BME280 (temperature +
+ * pressure) and BH1750 (illuminance) every CONFIG_APP_LOGGING_INTERVAL_MS and
+ * prints them. For bench bring-up and for comparing the two temperature
+ * sources against each other.
+ */
+
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/kernel.h>

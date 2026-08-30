@@ -4,6 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/*
+ * Generic temperature/humidity polling via the RTIO sensor read API.
+ *
+ * Reads every sensor aliased dht0..dht9 in the devicetree; on this board that
+ * is the AHT10. Upstream Zephyr sample, kept for comparison against the
+ * simpler sensor_sample_fetch() path used in lib/sensors. See README.rst.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 

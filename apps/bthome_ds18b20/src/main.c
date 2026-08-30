@@ -1,3 +1,14 @@
+/*
+ * BTHome beacon: 1-Wire probe temperature.
+ *
+ * Advertises battery percentage plus temperature from a DS18B20 on the 1-Wire
+ * bus. Intended for a remote probe on a long lead, so the advertising interval
+ * is a minute rather than ten seconds. Configured as "boiler".
+ *
+ * The 1-Wire rail is switched (see ds18b20_pwr in the board devicetree), so the
+ * probe only draws current during a conversion.
+ */
+
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/drivers/gpio.h>

@@ -1,3 +1,11 @@
+/*
+ * BTHome beacon: temperature and humidity.
+ *
+ * Advertises battery percentage plus temperature and humidity from the AHT10 /
+ * DHT20 on I2C0, re-encoding the advertisement every
+ * CONFIG_BTHOME_ADVERTISING_INTERVAL_MS. Configured as "outside".
+ */
+
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/kernel.h>

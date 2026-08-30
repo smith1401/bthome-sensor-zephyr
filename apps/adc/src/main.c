@@ -4,6 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/*
+ * Raw ADC sampling.
+ *
+ * Reads every channel listed in the `zephyr,user` node's `io-channels` and
+ * prints the raw count alongside the converted millivolts. Useful for sanity-
+ * checking the battery divider before trusting sensors_read_battery().
+ *
+ * Upstream Zephyr sample, unmodified.
+ */
+
 #include <inttypes.h>
 #include <stddef.h>
 #include <stdint.h>

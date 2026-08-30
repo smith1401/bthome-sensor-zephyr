@@ -1,3 +1,14 @@
+/*
+ * BTHome beacon: electricity meter pulse counter.
+ *
+ * Interrupt-driven rather than polled: a photodiode over the meter's impulse LED
+ * fires energy_cb() on each blink. At 1000 impulses per kWh each pulse is 1 Wh,
+ * and instantaneous power comes from the interval between two pulses. main()
+ * starts advertising and returns -- all the work happens in the callback.
+ *
+ * Configured as "energy". Adjust IMP_PER_KWH to match the meter's faceplate.
+ */
+
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/drivers/adc.h>

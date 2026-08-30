@@ -1,3 +1,11 @@
+/*
+ * BTHome beacon: temperature, humidity and pressure.
+ *
+ * Same as bthome_aht10, with barometric pressure from the BME280 added. The
+ * BME280's own temperature reading is deliberately not advertised -- the AHT10
+ * supplies that channel.
+ */
+
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/kernel.h>

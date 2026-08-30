@@ -21,6 +21,22 @@ west build -b nrf51_ibks105 apps/bthome_ds18b20 \
 `BOARD_ROOT` makes west find `boards/arm/nrf51_ibks105`; `EXTRA_ZEPHYR_MODULES`
 pulls this repo in as a Zephyr module so `lib/bthome` and `lib/sensors` are built.
 
+### Apps
+
+| App | What it does |
+| --- | --- |
+| `bthome_ds18b20` | BTHome beacon: battery + DS18B20 probe temperature, one advertisement a minute. Advertises as *boiler*. |
+| `bthome_aht10` | BTHome beacon: battery + AHT10 temperature and humidity. Advertises as *outside*. |
+| `bthome_aht10_bmp280` | As above, plus BME280 barometric pressure. |
+| `bthome_energy` | BTHome beacon: counts an electricity meter's impulse LED and advertises energy and power. Interrupt driven. |
+| `data_logger` | No BLE. Polls every I2C sensor and the battery and prints them. Bench bring-up. |
+| `ds18b20` | 1-Wire bring-up: enumerates ROM codes on the bus, then polls temperature. |
+| `adc` | Raw ADC counts and millivolts, for checking the battery divider. |
+| `sensor_shell` | Interactive `sensor` / `i2c` shell over RTT. Runs an `i2c scan` at boot. |
+| `dht_polling` | Upstream Zephyr RTIO polling sample, kept for reference. |
+
+Each app's `src/main.c` opens with a fuller description.
+
 Mind the RAM budget. The nRF51822 QFAA has 16 KB, and the BLE apps use around
 96% of it, so a stack size bumped in the wrong place will fail at link time
 rather than at runtime.

@@ -4,6 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/*
+ * 1-Wire bus bring-up.
+ *
+ * Enumerates the ROM codes present on the bus and prints family and serial for
+ * each, then polls temperature in a tight loop. Run this first when a DS18B20
+ * is not showing up: no devices found points at wiring, the pull-up, or the
+ * switched rail rather than at the sensor.
+ */
+
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/w1.h>
