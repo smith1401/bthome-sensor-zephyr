@@ -3,10 +3,12 @@
 # enable GPIO
 CONFIG_GPIO=y
 
-# Enable RTT
-# CONFIG_USE_SEGGER_RTT=y
+# Enable RTT. uart0 is disabled in the devicetree because the 1-Wire bus and
+# its supply switch need P0.09/P0.10, so the console runs over the rtt0
+# segger,rtt-uart node instead.
+CONFIG_USE_SEGGER_RTT=y
 
-# enable uart driver
+# enable uart driver (the RTT channel is exposed as a UART device)
 CONFIG_SERIAL=y
 
 # enable console

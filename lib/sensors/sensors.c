@@ -144,8 +144,28 @@ static const struct device *const temp_sensor_ds18b20 =
     DEVICE_DT_GET_ANY(maxim_ds18b20);
     // DEVICE_DT_GET_ANY(DT_ALIAS(ds18));
 
+/* The 1-Wire rail is switched, so the sensor draws nothing between reads. The
+ * DS18B20 driver has no PM device of its own, so we drive the regulator here.
+ * Boards without ds18b20_pwr just leave the sensor permanently powered. */
+#if defined(CONFIG_REGULATOR) &&                                               \
+    DT_NODE_HAS_STATUS(DT_NODELABEL(ds18b20_pwr), okay)
+static const struct device *const ds18b20_pwr =
+    DEVICE_DT_GET(DT_NODELABEL(ds18b20_pwr));
+#else
+static const struct device *const ds18b20_pwr = NULL;
+#endif
+
 int sensors_read_temperature_ds18b20(struct sensor_value *value) {
   int err = 0;
+
+  /* Power the bus up. regulator_enable() waits out startup-delay-us. */
+  if (ds18b20_pwr != NULL) {
+    err = regulator_enable(ds18b20_pwr);
+    if (err < 0) {
+      printk("Failed to enable DS18B20 supply (%d)\n", err);
+      return err;
+    }
+  }
 
   /* Fetch temperature data from the sensor */
   err = sensor_sample_fetch(temp_sensor_ds18b20);
@@ -163,6 +183,16 @@ int sensors_read_temperature_ds18b20(struct sensor_value *value) {
   }
 
 ret:
+  if (ds18b20_pwr != NULL) {
+    int pwr_err = regulator_disable(ds18b20_pwr);
+    if (pwr_err < 0) {
+      printk("Failed to disable DS18B20 supply (%d)\n", pwr_err);
+      /* Don't mask a reading error we already have. */
+      if (err == 0) {
+        err = pwr_err;
+      }
+    }
+  }
   return err;
 }
 /* TEMPERATURE DS18B20 */

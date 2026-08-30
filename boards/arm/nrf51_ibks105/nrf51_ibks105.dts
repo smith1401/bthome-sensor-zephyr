@@ -13,10 +13,15 @@
 	compatible = "accent_systems,ibks105";
 
 	chosen {
-		zephyr,console = &uart0;
-		zephyr,shell-uart = &uart0;
-		zephyr,bt-mon-uart = &uart0;
-		zephyr,bt-c2h-uart = &uart0;
+		/*
+		 * uart0 is disabled below because its pins are needed for the
+		 * 1-Wire bus and its supply switch, so everything that would
+		 * have gone out of the UART goes over RTT instead.
+		 */
+		zephyr,console = &rtt0;
+		zephyr,shell-uart = &rtt0;
+		zephyr,bt-mon-uart = &rtt0;
+		zephyr,bt-c2h-uart = &rtt0;
 		zephyr,sram = &sram0;
 		zephyr,flash = &flash0;
 	};
@@ -52,21 +57,40 @@
 		};
 	};
 
+	/*
+	 * Switched supply for the 1-Wire bus, so the DS18B20 can be left
+	 * unpowered between advertisements.
+	 *
+	 * This is a regulator rather than a power-domain-gpio: a power domain
+	 * is only ever switched through pm_device_runtime, and the DS18B20
+	 * driver registers no PM device (it passes NULL to
+	 * SENSOR_DEVICE_DT_INST_DEFINE), so a domain phandle on it would never
+	 * do anything. sensors_read_temperature_ds18b20() drives this directly.
+	 *
+	 * P0.09 is only free because uart0 is disabled -- see below.
+	 *
+	 * Polarity assumes an enable input asserted high. If the rail is
+	 * switched by a high-side P-FET, this needs GPIO_ACTIVE_LOW, and if the
+	 * enable line is pulled up externally it needs GPIO_OPEN_DRAIN as the
+	 * original commented-out node had.
+	 */
+	ds18b20_pwr: ds18b20-pwr {
+		compatible = "regulator-fixed";
+		regulator-name = "ds18b20-pwr";
+		enable-gpios = <&gpio0 9 GPIO_ACTIVE_HIGH>;
+		startup-delay-us = <10000>;
+	};
+
 	w1: w1 {
 		compatible = "zephyr,w1-gpio";
 		gpios = <&gpio0 10 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
-		
+
 		ds18b20: ds18b20 {
 			compatible = "maxim,ds18b20";
 			family-code = <0x28>;
 			resolution = <12>;
 			status = "okay";
 		};
-		
-		// power {
-		// 	compatible = "power-domain,power-domain-gpio";
-		// 	enable-gpios = <&gpio0 9 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
-		// };
 	};
 
 	aliases {
@@ -89,9 +113,13 @@
 };
 
 &uart0 {
+	/*
+	 * Disabled: uart0_default claims P0.09 (TX) and P0.10 (RX), but this
+	 * board needs P0.10 for the 1-Wire bus and P0.09 for ds18b20_pwr.
+	 * Re-enabling this means giving up the DS18B20.
+	 */
 	current-speed = <115200>;
-	// status = "disabled";
-	status = "okay";
+	status = "disabled";
 	pinctrl-0 = <&uart0_default>;
 	pinctrl-1 = <&uart0_sleep>;
 	pinctrl-names = "default", "sleep";
