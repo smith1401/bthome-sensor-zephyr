@@ -16,14 +16,19 @@
 static bthome_data_array_t bthome_data;
 
 int main() {
-  bthome_init(&bthome_data);
+  if (bthome_init(&bthome_data) != 0) {
+    return 0;
+  }
 
   sensors_init_battery();
 
   printk("Starting BTHome sensor '%s'\n", CONFIG_BT_DEVICE_NAME);
 
   /* Start advertising */
-  bthome_start_advertise(&bthome_data, BTHOME_NO_ENCRYPT_TRIGGER_BASE);
+  if (bthome_start_advertise(&bthome_data, BTHOME_NO_ENCRYPT_TRIGGER_BASE) !=
+      0) {
+    return 0;
+  }
 
   for (;;) {
     struct batt_t batt = {0};
@@ -51,11 +56,15 @@ int main() {
 
     bthome_update_advertise(&bthome_data);
 
-    uint32_t stop = k_uptime_get_32();
-    k_msleep(CONFIG_BTHOME_ADVERTISING_INTERVAL_MS - (stop - start));
-  }
+    /* Signed, and clamped: `stop - start` is unsigned, so subtracting it
+     * from the interval underflows to a huge value if the work overran. */
+    int32_t elapsed = (int32_t)(k_uptime_get_32() - start);
+    int32_t remaining = CONFIG_BTHOME_ADVERTISING_INTERVAL_MS - elapsed;
 
-  bthome_free(&bthome_data);
+    if (remaining > 0) {
+      k_msleep(remaining);
+    }
+  }
 
   return 0;
 }

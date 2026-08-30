@@ -51,7 +51,10 @@ void energy_cb()
 
 int main()
 {
-    bthome_init(&bthome_data);
+    if (bthome_init(&bthome_data) != 0)
+    {
+        return 0;
+    }
 
     sensors_init_battery();
     sensors_init_energy(energy_cb);
@@ -59,8 +62,12 @@ int main()
     // printk("Starting BTHome sensor\n");
     printk("Starting BTHome sensor '%s'\n", CONFIG_BT_DEVICE_NAME);
 
-    /* Start advertising */
-    bthome_start_advertise(&bthome_data, BTHOME_NO_ENCRYPT_TRIGGER_BASE);
+    /* Start advertising. Stays up: a meter pulse can arrive at any time and
+     * energy_cb() only refreshes the payload. */
+    if (bthome_start_advertise(&bthome_data, BTHOME_NO_ENCRYPT_TRIGGER_BASE) != 0)
+    {
+        return 0;
+    }
 
     return 0;
 }

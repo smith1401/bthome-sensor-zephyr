@@ -7,8 +7,48 @@ config BTHOME
 if BTHOME
 
 config BTHOME_ADVERTISING_INTERVAL_MS
-	int "Interval in milliseconds for BTHome advertising"
+	int "Interval in milliseconds between published readings"
 	default 1000
+	help
+	  How often the application takes a reading and publishes it. This is
+	  the application's own loop period and is unrelated to the BLE
+	  advertising interval below, which the Bluetooth core caps at 10.24 s.
+
+config BTHOME_ADV_INTERVAL_MS
+	int "BLE advertising interval in milliseconds"
+	default 1000
+	range 20 10240
+	help
+	  Spacing between individual advertisements while the advertiser is
+	  running. The Bluetooth core rejects anything outside 20 ms .. 10.24 s
+	  (0x0020..0x4000 in 0.625 ms units), so the range is enforced here
+	  rather than failing at bt_le_adv_start().
+
+config BTHOME_ADV_BURST_MS
+	int "How long to advertise per reading, 0 to advertise continuously"
+	default 0
+	help
+	  A battery sensor that publishes once a minute has no reason to keep
+	  the radio going in between. Set this to a little over
+	  BTHOME_ADV_INTERVAL_MS so at least one advertisement is guaranteed to
+	  go out, and the app will stop advertising until the next reading.
+
+	  Leave at 0 to start the advertiser once and simply refresh its
+	  payload, which is what you want when readings are frequent anyway.
+
+config BTHOME_MAX_ENTRIES
+	int "Maximum number of measurements in one advertisement"
+	default 8
+	help
+	  Size of the fixed measurement table. An advertisement cannot carry
+	  many measurements regardless, so this only needs raising if inserts
+	  start returning -ENOSPC.
+
+config BTHOME_DEBUG_DUMP
+	bool "Print the encoded service data on every update"
+	help
+	  Hex-dumps the BTHome payload and the decoded measurement table each
+	  time the advertisement is refreshed. Noisy; for bring-up only.
 
 module=BTHOME
 module-dep=LOG

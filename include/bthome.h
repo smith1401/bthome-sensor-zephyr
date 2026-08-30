@@ -1,7 +1,6 @@
 #ifndef __BTHOME_H__
 #define __BTHOME_H__
 
-#include <stdlib.h>
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/uuid.h>
 #include <zephyr/kernel.h>
@@ -23,6 +22,12 @@
 
 #define ADV_PARAM_BTHOME(min, max)                                             \
   BT_LE_ADV_PARAM(BT_LE_ADV_OPT_USE_IDENTITY, min, max, NULL)
+
+/* Advertising interval units are 0.625 ms; the core rejects anything
+ * outside 0x0020..0x4000 (20 ms .. 10.24 s). See BT Core, Vol 4 Part E. */
+#define BTHOME_ADV_UNITS(ms) ((uint32_t)(((ms) * 8) / 5))
+#define BTHOME_ADV_UNIT_MIN 0x0020
+#define BTHOME_ADV_UNIT_MAX 0x4000
 
 #define FLAG 0x020106
 #define FLAG1 0x02
@@ -127,30 +132,54 @@
 #define EVENT_DIMMER_LEFT 0x01
 #define EVENT_DIMMER_RIGHT 0x02
 
-#define INITIAL_CAPACITY 2
-
 typedef struct __packed {
   uint8_t id;
   uint8_t size;
-  int value;
+  int32_t value;
 } bthome_data_t;
 
+/*
+ * Fixed capacity on purpose: an advertisement can only carry a couple of
+ * dozen bytes anyway, so the table can never usefully grow beyond
+ * CONFIG_BTHOME_MAX_ENTRIES and there is nothing for a heap to do here.
+ */
 typedef struct {
-  bthome_data_t *entries;
+  bthome_data_t entries[CONFIG_BTHOME_MAX_ENTRIES];
   int size;
-  int capacity;
 } bthome_data_array_t;
 
-void bthome_init(bthome_data_array_t *arr);
-void bthome_insert_float(bthome_data_array_t *arr, uint8_t id, float value);
-void bthome_insert_int(bthome_data_array_t *arr, uint8_t id, int value);
-void bthome_insert_button_event(bthome_data_array_t *arr, uint8_t event);
-void bthome_insert_dimmer_event(bthome_data_array_t *arr, uint8_t direction,
-                                uint8_t steps);
+/*
+ * Clears the table and brings up the Bluetooth subsystem. Call once, before
+ * any of the advertise calls. Returns a negative errno on failure.
+ */
+int bthome_init(bthome_data_array_t *arr);
+
+/*
+ * The insert calls return -ENOSPC once the table is full
+ * (CONFIG_BTHOME_MAX_ENTRIES); inserting an id that is already present
+ * overwrites it rather than adding a second copy.
+ */
+int bthome_insert_float(bthome_data_array_t *arr, uint8_t id, float value);
+int bthome_insert_int(bthome_data_array_t *arr, uint8_t id, int value);
+int bthome_insert_button_event(bthome_data_array_t *arr, uint8_t event);
+int bthome_insert_dimmer_event(bthome_data_array_t *arr, uint8_t direction,
+                               uint8_t steps);
 void bthome_remove(bthome_data_array_t *arr, uint8_t id);
-void bthome_free(bthome_data_array_t *arr);
 void bthome_debug_print(bthome_data_array_t *arr);
-void bthome_start_advertise(bthome_data_array_t *arr, uint8_t bthome_mode);
-void bthome_update_advertise(bthome_data_array_t *arr);
+
+/*
+ * Advertising is split so a battery-powered sensor can go quiet between
+ * readings: start, leave it up long enough to be scanned, then stop. Apps
+ * that would rather advertise continuously can start once and call
+ * bthome_update_advertise() whenever the payload changes.
+ *
+ * All three return a negative errno on failure. The BLE advertising
+ * interval is CONFIG_BTHOME_ADV_INTERVAL_MS, which the Bluetooth core
+ * limits to 10.24 s -- it is not the same thing as how often the app
+ * publishes a new reading.
+ */
+int bthome_start_advertise(bthome_data_array_t *arr, uint8_t bthome_mode);
+int bthome_update_advertise(bthome_data_array_t *arr);
+int bthome_stop_advertise(void);
 
 #endif // __BTHOME_H__
