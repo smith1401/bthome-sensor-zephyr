@@ -10,6 +10,7 @@
  */
 
 #include <zephyr/shell/shell.h>
+#include <zephyr/shell/shell_rtt.h>
 
 int main(void)
 {

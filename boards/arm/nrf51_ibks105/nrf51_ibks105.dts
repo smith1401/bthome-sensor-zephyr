@@ -100,7 +100,7 @@
 &adc {
 	#address-cells = <1>;
 	#size-cells = <0>;
-	status = "ok";
+	status = "okay";
 
 	// Battery.
 	channel@0 {
