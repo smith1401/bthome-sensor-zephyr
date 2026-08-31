@@ -1,5 +1,9 @@
 #include "sensors.h"
 
+#if CONFIG_W1
+#include <zephyr/drivers/sensor/w1_sensor.h>
+#endif
+
 /* BATTERY */
 static const struct adc_dt_spec adc_batt_spec =
     ADC_DT_SPEC_GET_BY_IDX(DT_PATH(zephyr_user), 0);
@@ -165,6 +169,37 @@ int sensors_read_temperature_ds18b20(struct sensor_value *value) {
       printk("Failed to enable DS18B20 supply (%d)\n", err);
       return err;
     }
+  }
+
+  /* Force the driver to reconfigure the sensor on every reading.
+   *
+   * The DS18B20's scratchpad is volatile and the driver only configures the
+   * part once: ds18b20_sample_fetch() guards ds18b20_configure() behind a
+   * lazy_loaded flag that is set on the first fetch and never cleared. Because
+   * this function cuts the rail after every reading, and because the driver
+   * never issues COPY SCRATCHPAD to persist what it wrote, the sensor comes
+   * back up on its EEPROM default of 12 bits each time while the driver goes on
+   * waiting out whatever `resolution` says in devicetree. At 10 bits that would
+   * be 188 ms against a conversion that really takes 750 ms, and the scratchpad
+   * read would land mid-conversion.
+   *
+   * This is latent rather than observed: the probe currently fitted to this
+   * board is a counterfeit that refuses resolution changes outright, so it is
+   * pinned to 12 bits (see apps/bthome_ds18b20/boards/nrf51_ibks105.overlay)
+   * and the wait happens to match. Fit a part that honours the config register
+   * and lower the resolution, and this becomes a real fault.
+   *
+   * Writing SENSOR_ATTR_W1_ROM is the only public way to clear that flag. A
+   * zero ROM is what ds18b20_init() itself starts from, and on a single-drop
+   * bus ds18b20_configure() reads the real one back off the wire, so the cost
+   * is one extra reset plus read-ROM per reading. */
+  struct sensor_value rom = {0};
+
+  err = sensor_attr_set(temp_sensor_ds18b20, SENSOR_CHAN_ALL,
+                        (enum sensor_attribute)SENSOR_ATTR_W1_ROM, &rom);
+  if (err < 0) {
+    printk("Failed to reset DS18B20 configuration (%d)\n", err);
+    goto ret;
   }
 
   /* Fetch temperature data from the sensor */
