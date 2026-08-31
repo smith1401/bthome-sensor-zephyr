@@ -1,0 +1,33 @@
+/*
+ * DS18B20 conversion resolution for this application.
+ *
+ * Pinned to 12 because the sensor on this board will not accept anything else.
+ * Measured with apps/ds18b20, which dumps the raw scratchpad and writes the
+ * config register back:
+ *
+ *   scratchpad: ae 01 00 00 7f ff 0c 10 8e
+ *     crc ok, config 0x7f -> 12 bit
+ *     wrote config 0x3f (10 bit), read back 0x7f (12 bit): IGNORED
+ *     wrote TH 0x55, read back 0x55: accepted -- WRITE SCRATCHPAD works
+ *
+ * The part answers with a good CRC and accepts WRITE SCRATCHPAD -- the alarm
+ * byte sticks -- but silently drops the resolution bits and stays at 12 bit.
+ * That is counterfeit DS18B20 behaviour, not a bus fault. The Zephyr driver
+ * verifies the config register it just wrote (ds18b20_write_scratchpad()) and
+ * returns -EIO on the mismatch, so asking for 9, 10 or 11 bits here does not
+ * merely fail to save power: every reading fails and the advertisement goes
+ * out with no temperature at all.
+ *
+ *   bits | step       | conversion | works here
+ *   -----+------------+------------+-----------
+ *      9 | 0.5    degC |   94 ms    | no, -EIO
+ *     10 | 0.25   degC |  188 ms    | no, -EIO
+ *     11 | 0.125  degC |  376 ms    | no, -EIO
+ *     12 | 0.0625 degC |  750 ms    | yes
+ *
+ * A genuine Maxim part would take any of these; re-test with apps/ds18b20
+ * before lowering this if the probe is ever replaced.
+ */
+&ds18b20 {
+	resolution = <12>;
+};
