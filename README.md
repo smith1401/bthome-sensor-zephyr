@@ -37,6 +37,57 @@ pulls this repo in as a Zephyr module so `lib/bthome` and `lib/sensors` are buil
 
 Each app's `src/main.c` opens with a fuller description.
 
+### DS18B20 resolution
+
+The DS18B20's conversion time is set by its resolution, and the driver waits out
+the full conversion with the switched 1-Wire rail powered, so this is the single
+biggest knob on a probe app's energy per reading:
+
+| bits | step | conversion |
+| --- | --- | --- |
+| 9 | 0.5 °C | 94 ms |
+| 10 | 0.25 °C | 188 ms |
+| 11 | 0.125 °C | 376 ms |
+| 12 | 0.0625 °C | 750 ms |
+
+**The probe currently fitted to this board only works at 12 bits.** It answers
+with a good CRC and accepts `WRITE SCRATCHPAD` — the alarm byte sticks — but
+silently drops the resolution bits and stays at 12, which is counterfeit DS18B20
+behaviour. The Zephyr driver verifies the config register it just wrote and
+returns `-EIO` on the mismatch, so asking for 9, 10 or 11 bits makes every
+reading fail and the advertisement goes out with no temperature at all. Run
+`apps/ds18b20` and read it over RTT to re-test if the probe is ever replaced; it
+dumps the raw scratchpad and reports whether a resolution write is accepted.
+
+It is a devicetree property, not a Kconfig symbol: the driver reads it from its
+const config at init, and devicetree is parsed before Kconfig in any case. The
+board sets 12 bits; override it per application with a board overlay, as
+`apps/bthome_ds18b20/boards/nrf51_ibks105.overlay` does:
+
+```dts
+&ds18b20 {
+	resolution = <10>;
+};
+```
+
+Confirm which value was compiled in by grepping the generated devicetree:
+
+```bash
+grep -A5 'ds18b20:' build/bthome_ds18b20/zephyr/zephyr.dts
+```
+
+Two things to know. Adding the overlay file to an application that has already
+been built does not retrigger CMake — the file did not exist when the build was
+configured, so nothing depends on it and `west build` reports "no work to do"
+while silently keeping the old resolution. Build `--pristine` after adding one.
+
+And because `ds18b20_pwr` cuts the sensor's supply between readings, the part
+reverts to its EEPROM default of 12 bits every time it powers up, while the
+driver configures it only once. `sensors_read_temperature_ds18b20()` therefore
+clears the driver's lazy-init flag on every reading so the resolution is
+rewritten; without that, any resolution other than 12 fails its CRC and returns
+`-EIO` after the first sample.
+
 Mind the RAM budget. The nRF51822 QFAA has 16 KB, and the BLE apps use around
 96% of it, so a stack size bumped in the wrong place will fail at link time
 rather than at runtime.
