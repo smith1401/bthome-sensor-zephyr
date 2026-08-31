@@ -51,7 +51,9 @@ from bleak import BleakScanner
 from bthome_ble.parser import BTHomeBluetoothDeviceData, BluetoothServiceInfoBleak
 
 def pretty_print_sensors(sensor_data):
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
     print("="*30)
+    print(f"[{timestamp}]")
     for key, value in sensor_data.items():
         print(f"🔹 {value.name}: {value.native_value}")
     print("="*30)
@@ -61,7 +63,8 @@ def is_bthome_device(advertisement_data):
     return any(key.startswith("0000fcd2") for key in advertisement_data.service_data.keys())
 
 async def scan_bthome_devices():
-    print("Scanning for BTHome devices...")
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+    print(f"[{timestamp}] Scanning for BTHome devices...")
 
     def detection_callback(device, advertisement_data):
         if is_bthome_device(advertisement_data):
@@ -69,7 +72,7 @@ async def scan_bthome_devices():
             data = BluetoothServiceInfoBleak(
                 name=advertisement_data.local_name,
                 address=device.address,
-                rssi=device.rssi,
+                rssi=advertisement_data.rssi,
                 manufacturer_data={},
                 service_data=advertisement_data.service_data,
                 service_uuids=[],
@@ -86,9 +89,10 @@ async def scan_bthome_devices():
 
     scanner = BleakScanner(detection_callback=detection_callback)
     await scanner.start()
-    await asyncio.sleep(100)  # Scan for 10 seconds
+    await asyncio.sleep(10000)  # Scan for 10 seconds
     await scanner.stop()
-    print("Scan complete.")
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+    print(f"[{timestamp}] Scan complete.")
 
 # Run the scanner
 asyncio.run(scan_bthome_devices())

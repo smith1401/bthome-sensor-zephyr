@@ -1,0 +1,8 @@
+# Dependencies for bthome.py (BLE scanner / BTHome advertisement decoder).
+#
+#   python3 -m venv scripts/.venv
+#   scripts/.venv/bin/pip install -r scripts/requirements.txt
+#   scripts/.venv/bin/python -u scripts/bthome.py
+#
+bleak==3.0.2
+bthome-ble==3.24.0
